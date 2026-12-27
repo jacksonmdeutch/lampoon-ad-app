@@ -75,6 +75,15 @@ main { flex: 1; background: #fff; border-radius: 22px 22px 0 0; overflow: hidden
 .bottom .link:hover { color: var(--ink); }
 .loading { min-height: 100vh; margin: 0; display: grid; place-items: center; color: #fff; }
 
+.loading > div { max-width: 420px; padding: 24px; display: grid; justify-items: start; gap: 18px; }
+.loading .new-ad { margin: 0; }
+.notice {
+  position: fixed; left: 50%; bottom: 28px; z-index: 5; max-width: calc(100vw - 32px); padding: 11px 20px 12px;
+  background: #111; color: #fff; border-radius: 3px; border-left: 6px solid var(--gold);
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s var(--ease);
+}
+.notice-on { opacity: 1; transform: translate(-50%, 0); }
+
 /* ---------- Issues ---------- */
 
 .issues { display: flex; flex-wrap: wrap; gap: 0 .38em; font-size: clamp(34px, 5vw, 62px); line-height: 1.14; }
@@ -87,6 +96,7 @@ main { flex: 1; background: #fff; border-radius: 22px 22px 0 0; overflow: hidden
 .status .link { color: var(--ink); }
 .empty { padding: 18px 0; border-top: 1px solid var(--line); }
 
+.filters { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 16px; }
 .ad, .placement { display: grid; align-items: center; column-gap: 24px; }
 .ad { grid-template-columns: 60px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1.5fr) 170px; padding: 13px 0; border-top: 1px solid var(--line); background: #fff; }
 .ads:not(:empty) { border-bottom: 1px solid var(--line); }
@@ -129,6 +139,7 @@ main { flex: 1; background: #fff; border-radius: 22px 22px 0 0; overflow: hidden
 .login { min-height: 100vh; width: 300px; margin: 0 auto; display: grid; align-content: center; gap: 22px; }
 .login h1 { margin-bottom: 18px; }
 .login span { color: #b5b5b5; }
+.login .show { justify-self: start; margin-top: -12px; color: #b5b5b5; }
 .login .btn { background: var(--gold); color: #111; }
 .login .btn:hover { background: #ffd76b; }
 .login .error { color: #ff9d94; }

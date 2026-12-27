@@ -6,6 +6,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -14,9 +15,12 @@ function Login() {
     setLoading(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (err) {
-      setError('That email and password don’t match. Try again.');
+      setError({
+        'auth/network-request-failed': 'You seem to be offline. Check your connection and try again.',
+        'auth/too-many-requests': 'Too many tries. Wait a moment, then try again.',
+      }[err.code] || 'That email and password don’t match. Try again.');
     }
     setLoading(false);
   };
@@ -30,8 +34,9 @@ function Login() {
       </label>
       <label>
         <span>Password</span>
-        <input type="password" name="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
+        <input type={show ? 'text' : 'password'} name="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
       </label>
+      <button type="button" className="link show" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide password' : 'Show password'}</button>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
     </form></div>

@@ -2,26 +2,35 @@ import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import IssuesView from './IssuesView';
 import AdvertisersView from './AdvertisersView';
-import AddAdForm from './AddAdForm';
-import EditAdForm from './EditAdForm';
+import AdForm from './AdForm';
 import ImportCSV from './ImportCSV';
 import Login from './Login';
 import Intro, { introSeen } from './Intro';
 import Dialog from './Dialog';
 import { Crest, Wordmark } from './Brand';
 import { mergeIssues } from './sheetSync';
+import { plural } from './adHelpers';
 import { db, auth } from './firebase';
+import { exportCSV, startingIssues } from './ledger';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
-  onSnapshot,
-  addDoc,
-  updateDoc,
-  doc,
-  setDoc,
   deleteDoc,
+  doc,
+  FieldPath,
+  onSnapshot,
+  runTransaction,
+  setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+
+const adsRef = () => collection(db, 'ads');
+const metaRef = () => doc(db, 'meta', 'issues');
+const SAVE_FAILED = 'That didn’t save. Check your connection and try again.';
 
 function App() {
   const [view, setView] = useState('issues');
@@ -37,94 +46,93 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState(null);
 
   const endIntro = useCallback(() => setShowIntro(false), []);
 
-  // Load ads from Firebase in real time
-useEffect(() => {
-  if (!user) return;
-  const unsub = onSnapshot(collection(db, 'ads'), snapshot => {
-    const loaded = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    setAds(loaded);
-    setLoading(false);
-  });
-  return unsub;
-}, [user]);
+  // Ads and issues stay in step with the database while someone is signed in.
+  useEffect(() => {
+    if (!user) return undefined;
+    const fail = () => setOffline(true);
+    const stopAds = onSnapshot(adsRef(), snapshot => {
+      setAds(snapshot.docs.map(d => {
+        const data = d.data();
+        return { ...data, id: d.id, company: data.company || 'No name', issues: data.issues || [], placed: data.placed || {} };
+      }));
+      setLoading(false);
+    }, fail);
+    const stopIssues = onSnapshot(metaRef(), snapshot => {
+      if (snapshot.exists()) {
+        setIssues(snapshot.data().list || []);
+        setPrintedIssues(snapshot.data().printed || []);
+      } else if (!snapshot.metadata.fromCache) {
+        runTransaction(db, async tx => {
+          const current = await tx.get(metaRef());
+          if (!current.exists()) tx.set(metaRef(), { list: startingIssues, printed: [] });
+        }).catch(fail);
+      }
+    }, fail);
+    return () => {
+      stopAds();
+      stopIssues();
+    };
+  }, [user, attempt]);
 
-// Load issues + printed status from Firebase
-useEffect(() => {
-  if (!user) return;
-  const unsub = onSnapshot(doc(db, 'meta', 'issues'), snapshot => {
-    if (snapshot.exists()) {
-      const data = snapshot.data();
-      setIssues(data.list || []);
-      setPrintedIssues(data.printed || []);
-    } else {
-      setDoc(doc(db, 'meta', 'issues'), {
-        list: ['Matt', 'Sterling', 'Destination', '150th', 'Commencement', 'Hamza'],
-        printed: []
-      });
-    }
-  });
-  return unsub;
-}, [user]);
+  useEffect(() => onAuthStateChanged(auth, u => {
+    setUser(u);
+    setAuthLoading(false);
+    if (!u) setLoading(true);
+  }), []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthLoading(false);
-    });
-    return unsub;
-  }, []);
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const handleTogglePlaced = async (adId, issue) => {
+  // For one-click changes: say so if the save fails.
+  const attemptSave = async save => {
+    try {
+      await save;
+      return true;
+    } catch {
+      setNotice(SAVE_FAILED);
+      return false;
+    }
+  };
+
+  // These touch only the field that changed, so two people can work at once.
+  const handleTogglePlaced = (adId, issue) => {
     const ad = ads.find(a => a.id === adId);
-    const newPlaced = { ...ad.placed, [issue]: !ad.placed[issue] };
-    await updateDoc(doc(db, 'ads', adId), { placed: newPlaced });
+    return attemptSave(updateDoc(doc(db, 'ads', adId), new FieldPath('placed', issue), !ad.placed[issue]));
   };
 
-  const handleDeleteAd = async (adId) => {
-    await deleteDoc(doc(db, 'ads', adId));
+  const handleAddIssue = name => attemptSave(setDoc(metaRef(), { list: arrayUnion(name) }, { merge: true }));
+
+  const handleToggleIssuePrinted = issue => attemptSave(setDoc(metaRef(), {
+    printed: printedIssues.includes(issue) ? arrayRemove(issue) : arrayUnion(issue),
+  }, { merge: true }));
+
+  const handleDeleteAd = async adId => {
+    if (await attemptSave(deleteDoc(doc(db, 'ads', adId)))) setNotice('Ad deleted.');
   };
 
-  const handleAddIssue = async (name) => {
-    if (!issues.includes(name)) {
-      const newList = [...issues, name];
-      await updateDoc(doc(db, 'meta', 'issues'), { list: newList });
+  // Adds or edits one ad, uploading its file first when there is one.
+  const handleSaveAd = async (fields, id, file) => {
+    const record = id ? doc(db, 'ads', id) : doc(adsRef());
+    let ad = fields;
+    if (file) {
+      const upload = ref(getStorage(), `ad-copy/${user.uid}/${record.id}/${crypto.randomUUID()}/${file.name}`);
+      await uploadBytes(upload, file);
+      ad = { ...fields, adCopy: await getDownloadURL(upload) };
     }
-  };
-
-  const handleAddAd = async (newAd, updatedIssues) => {
-    const { id, ...adData } = newAd;
-    await addDoc(collection(db, 'ads'), adData);
-    if (updatedIssues) {
-      const newIssues = updatedIssues.filter(i => !issues.includes(i));
-      if (newIssues.length > 0) {
-        await updateDoc(doc(db, 'meta', 'issues'), {
-          list: [...issues, ...newIssues]
-        });
-      }
-    }
-  };
-
-  const handleEditAd = async (updatedAd, updatedIssues) => {
-    const { id, ...adData } = updatedAd;
-    await updateDoc(doc(db, 'ads', id), adData);
-    if (updatedIssues) {
-      const newIssues = updatedIssues.filter(i => !issues.includes(i));
-      if (newIssues.length > 0) {
-        await updateDoc(doc(db, 'meta', 'issues'), {
-          list: [...issues, ...newIssues]
-        });
-      }
-    }
-  };
-
-  const handleToggleIssuePrinted = async (issue) => {
-    const newPrinted = printedIssues.includes(issue)
-      ? printedIssues.filter(i => i !== issue)
-      : [...printedIssues, issue];
-    await updateDoc(doc(db, 'meta', 'issues'), { printed: newPrinted });
+    const batch = writeBatch(db);
+    if (id) batch.update(record, ad);
+    else batch.set(record, { ...ad, placed: {} });
+    if (ad.issues.length) batch.set(metaRef(), { list: arrayUnion(...ad.issues) }, { merge: true });
+    await batch.commit();
   };
 
   const handleSelectIssue = (issue) => {
@@ -133,58 +141,47 @@ useEffect(() => {
   };
 
   const handleExportCSV = () => {
-    const headers = [
-      'Company', 'Sold By', 'Size', 'Issues', 'Num Issues',
-      'Issues Placed', 'Issues Remaining', 'Ad Copy', 'Notes'
-    ];
-
-    const rows = ads.map(ad => {
-      const placedIssues = ad.issues.filter(issue => ad.placed[issue]);
-      const remainingCount = ad.issues.length - placedIssues.length;
-
-      return [
-        ad.company,
-        ad.soldBy,
-        ad.size,
-        ad.issues.join('; '),
-        ad.numIssues,
-        placedIssues.length > 0 ? placedIssues.join('; ') : 'None',
-        remainingCount === 0 ? 'COMPLETED' : String(remainingCount),
-        ad.adCopy || 'Not received',
-        ad.notes || ''
-      ];
-    });
-
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([exportCSV(ads)], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'lampoon-ads.csv';
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const handleImportAds = async (newAds) => {
-    for (const ad of newAds) {
-      await addDoc(collection(db, 'ads'), ad);
-    }
+  const handleImportAds = async newAds => {
+    const batch = writeBatch(db);
+    newAds.forEach(ad => batch.set(doc(adsRef()), ad));
+    const names = [...new Set(newAds.flatMap(ad => ad.issues))];
+    if (names.length) batch.set(metaRef(), { list: arrayUnion(...names) }, { merge: true });
+    await batch.commit();
+    setNotice(`${plural(newAds.length, 'ad')} added.`);
   };
 
   // One batch, so the sheet lands completely or not at all.
   const handleSync = async (plan, sheet, extras) => {
     const batch = writeBatch(db);
-    plan.added.forEach(ad => batch.set(doc(collection(db, 'ads')), ad));
+    plan.added.forEach(ad => batch.set(doc(adsRef()), ad));
     plan.updated.forEach(({ id, changes }) => batch.update(doc(db, 'ads', id), changes));
     extras.forEach(({ id }) => batch.delete(doc(db, 'ads', id)));
-    batch.update(doc(db, 'meta', 'issues'), { list: mergeIssues(issues, sheet) });
+    batch.update(metaRef(), { list: mergeIssues(issues, sheet) });
     await batch.commit();
+    setNotice('The app now matches the sheet.');
   };
 
   const intro = showIntro && <Intro onDone={endIntro} />;
+
+  if (user && offline) {
+    return (
+      <div className="loading">
+        <div>
+          <p>The ads couldn’t be loaded. Check your connection, or that this account has access.</p>
+          <button className="new-ad" onClick={() => { setOffline(false); setLoading(true); setAttempt(n => n + 1); }}>Try again</button>
+          <button className="link" onClick={() => { setOffline(false); signOut(auth); }}>Sign out</button>
+        </div>
+      </div>
+    );
+  }
 
   if (authLoading || (user && loading)) {
     return <>{intro || <p className="loading">Loading…</p>}</>;
@@ -238,8 +235,8 @@ useEffect(() => {
         <button className="link" title={user.email} onClick={() => signOut(auth)}>Sign out</button>
       </footer>
 
-      {showAddAd && <AddAdForm issues={issues} onAddAd={handleAddAd} onClose={() => setShowAddAd(false)} />}
-      {editingAd && <EditAdForm ad={editingAd} issues={issues} onSave={handleEditAd} onClose={() => setEditingAd(null)} />}
+      {showAddAd && <AdForm issues={issues} onSave={handleSaveAd} onClose={() => setShowAddAd(false)} />}
+      {editingAd && <AdForm ad={editingAd} issues={issues} onSave={handleSaveAd} onClose={() => setEditingAd(null)} />}
       {showImport && <ImportCSV ads={ads} issues={issues} onImport={handleImportAds} onSync={handleSync} onClose={() => setShowImport(false)} />}
       {deletingAd && (
         <Dialog title={`Delete ${deletingAd.company}?`} className="dialog-small" onClose={() => setDeletingAd(null)}>
@@ -255,6 +252,7 @@ useEffect(() => {
           </div>
         </Dialog>
       )}
+      <p className={`notice ${notice ? 'notice-on' : ''}`} role="status">{notice}</p>
       {intro}
     </div>
   );

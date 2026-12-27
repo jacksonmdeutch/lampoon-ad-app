@@ -6,9 +6,18 @@ import { colorsFor, colorVars } from './issueColors';
 
 const SIZES = ['Full page color', '1/2 page color', '1/4 page color', 'Full page spread', 'Back cover', 'Inside front cover', 'Inside back cover'];
 
-function AdForm({ title, submitLabel, initial, issues, onSubmit, onClose }) {
-  const [form, setForm] = useState(initial);
-  const [adCopyMode, setAdCopyMode] = useState(initial.adCopy && !isLink(initial.adCopy) ? 'file' : 'link');
+function AdForm({ ad, issues, onSave, onClose }) {
+  const [form, setForm] = useState({
+    company: ad?.company || '',
+    soldBy: ad?.soldBy || '',
+    size: ad?.size || '',
+    issues: ad?.issues || [],
+    adCopy: ad?.adCopy || '',
+    notes: ad?.notes || '',
+  });
+  const [adCopyMode, setAdCopyMode] = useState('link');
+  const [file, setFile] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [newIssueName, setNewIssueName] = useState('');
   const [showNewIssue, setShowNewIssue] = useState(false);
   const [localIssues, setLocalIssues] = useState(issues);
@@ -35,20 +44,36 @@ function AdForm({ title, submitLabel, initial, issues, onSubmit, onClose }) {
     setShowNewIssue(false);
   };
 
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
     const found = {};
     if (!form.company.trim()) found.company = 'Enter a company name.';
+    const adCopy = form.adCopy.trim();
+    if (adCopyMode === 'link' && adCopy && adCopy !== ad?.adCopy && !isLink(adCopy)) found.adCopy = 'Use a full web address, starting with https://';
+    if (adCopyMode === 'file' && !file) found.adCopy = 'Choose a file, or switch back to Link.';
     if (Object.keys(found).length) {
       setErrors(found);
       return;
     }
-    onSubmit({ ...form, numIssues: form.issues.length || form.numIssues || 0 }, localIssues);
-    onClose();
+    setSaving(true);
+    setErrors({});
+    try {
+      await onSave({
+        ...form, company: form.company.trim(), adCopy, numIssues: form.issues.length || ad?.numIssues || 0,
+      }, ad?.id, adCopyMode === 'file' ? file : null);
+      onClose();
+    } catch {
+      setErrors({
+        save: adCopyMode === 'file'
+          ? 'The file didn’t upload, so nothing was saved. Try again, or paste a link instead.'
+          : 'That didn’t save. Check your connection and try again.',
+      });
+      setSaving(false);
+    }
   };
 
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={ad ? 'Edit ad' : 'New ad'} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-top">
           <div className="form-top-fields">
@@ -104,17 +129,18 @@ function AdForm({ title, submitLabel, initial, issues, onSubmit, onClose }) {
         <fieldset className="field">
           <legend>Ad copy</legend>
           <div className="picks">
-            <button type="button" className="pick" aria-pressed={adCopyMode === 'link'} onClick={() => setAdCopyMode('link')}>Link</button>
+            <button type="button" className="pick" aria-pressed={adCopyMode === 'link'} onClick={() => { setAdCopyMode('link'); setFile(null); }}>Link</button>
             <button type="button" className="pick" aria-pressed={adCopyMode === 'file'} onClick={() => setAdCopyMode('file')}>File</button>
           </div>
           {adCopyMode === 'link' ? (
             <input name="adCopy" aria-label="Link to ad copy" value={form.adCopy} onChange={handleChange} placeholder="https://drive.google.com/…" />
           ) : (
             <>
-              <input type="file" aria-label="Ad copy file" accept=".pdf,image/*" onChange={e => e.target.files[0] && set({ adCopy: e.target.files[0].name })} />
-              <em className="hint">Only the file name is saved here. Keep the file itself in Drive.</em>
+              <input type="file" aria-label="Ad copy file" accept=".pdf,image/*" onChange={e => { setFile(e.target.files[0] || null); setErrors({}); }} />
+              {form.adCopy && <em className="hint">This replaces the current copy.</em>}
             </>
           )}
+          {errors.adCopy && <em className="error" role="alert">{errors.adCopy}</em>}
         </fieldset>
 
         <label className="field">
@@ -122,9 +148,10 @@ function AdForm({ title, submitLabel, initial, issues, onSubmit, onClose }) {
           <input name="notes" value={form.notes} onChange={handleChange} placeholder="Sold as back cover for 150th" />
         </label>
 
+        {errors.save && <p className="error" role="alert">{errors.save}</p>}
         <div className="dialog-actions">
           <button type="button" className="link quiet" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn">{submitLabel}</button>
+          <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : ad ? 'Save changes' : 'Add ad'}</button>
         </div>
       </form>
     </Dialog>

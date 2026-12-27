@@ -7,11 +7,13 @@ import { colorsFor, colorVars } from './issueColors';
 
 // Ads that are sold but not assigned to an issue get a group of their own.
 const UNASSIGNED = 'No issue yet';
+const FILTERS = ['All', 'Open', 'Placed', 'Missing copy'];
 
 function IssuesView({ ads, issues, printedIssues, selectedIssue, onSelectIssue, onTogglePlaced, onAddIssue, onToggleIssuePrinted, onEditAd, onDeleteAd }) {
   const [newIssueName, setNewIssueName] = useState('');
   const [showAddIssue, setShowAddIssue] = useState(false);
-  const listRef = useFlip(selectedIssue);
+  const [filter, setFilter] = useState('All');
+  const listRef = useFlip(`${selectedIssue} ${filter}`);
 
   const unassigned = ads.filter(ad => ad.issues.length === 0);
   const showingUnassigned = selectedIssue === UNASSIGNED;
@@ -19,7 +21,10 @@ function IssuesView({ ads, issues, printedIssues, selectedIssue, onSelectIssue, 
   const isPlaced = ad => !!ad.placed[selectedIssue];
   const adsForIssue = showingUnassigned ? unassigned : ads.filter(ad => ad.issues.includes(selectedIssue));
   const placed = adsForIssue.filter(isPlaced);
-  const ordered = [...adsForIssue.filter(ad => !isPlaced(ad)), ...placed];
+  const tests = { All: () => true, Open: ad => !isPlaced(ad), Placed: isPlaced, 'Missing copy': ad => !ad.adCopy };
+  const filters = showingUnassigned ? ['All', 'Missing copy'] : FILTERS;
+  const activeFilter = filters.includes(filter) ? filter : 'All';
+  const ordered = [...adsForIssue.filter(ad => !isPlaced(ad)), ...placed].filter(tests[activeFilter]);
   const isPrinted = printedIssues.includes(selectedIssue);
 
   const handleAddIssue = e => {
@@ -76,7 +81,22 @@ function IssuesView({ ads, issues, printedIssues, selectedIssue, onSelectIssue, 
             </button>}
           </div>
 
-          {adsForIssue.length === 0 && <p className="empty">No ads in this issue yet.</p>}
+          {adsForIssue.length > 0 && (
+            <div className="filters" role="group" aria-label="Show">
+              {filters.map(name => (
+                <button key={name} className="pick" aria-pressed={activeFilter === name} onClick={() => setFilter(name)}>
+                  {name} {adsForIssue.filter(tests[name]).length}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {ordered.length === 0 && (
+            <p className="empty">
+              {adsForIssue.length === 0 ? 'No ads in this issue yet.'
+                : { Open: 'Every ad in this issue is placed.', Placed: 'Nothing is placed yet.', 'Missing copy': 'Every ad here has its copy.' }[activeFilter]}
+            </p>
+          )}
 
           <ul className="ads" ref={listRef}>
             {ordered.map(ad => (
