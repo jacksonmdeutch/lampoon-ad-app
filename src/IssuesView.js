@@ -1,117 +1,33 @@
 import React, { useState } from 'react';
+import { CopyLink } from './Press';
 
-function IssuesView({ ads, issues, printedIssues, selectedIssue: initialIssue, onTogglePlaced, onAddIssue, onToggleIssuePrinted, onEditAd, onDeleteAd }) {
-  const [selectedIssue, setSelectedIssue] = useState(initialIssue || issues[0]);
-  const [newIssueName, setNewIssueName] = useState('');
-  const [showAddIssue, setShowAddIssue] = useState(false);
-  
-
-  const adsForIssue = ads.filter(ad => ad.issues.includes(selectedIssue));
-  const isPrinted = printedIssues.includes(selectedIssue);
-
-  const handleAddIssue = () => {
-    if (newIssueName.trim()) {
-      onAddIssue(newIssueName.trim());
-      setSelectedIssue(newIssueName.trim());
-      setNewIssueName('');
-      setShowAddIssue(false);
-    }
-  };
-
-  return (
-    <div>
-      <div className="issue-tabs">
-        {issues.map(issue => (
-          <button
-            key={issue}
-            className={`${selectedIssue === issue ? 'active' : ''} ${printedIssues.includes(issue) ? 'printed' : ''}`}
-            onClick={() => setSelectedIssue(issue)}
-          >
-            {printedIssues.includes(issue) ? '✓ ' : ''}{issue}
-          </button>
-        ))}
-        <button className="add-issue-btn" onClick={() => setShowAddIssue(!showAddIssue)}>
-          + Add Issue
-        </button>
-      </div>
-
-      {showAddIssue && (
-        <div className="add-issue-form">
-          <input
-            type="text"
-            placeholder="Issue name (e.g. Lauren's Issue)"
-            value={newIssueName}
-            onChange={e => setNewIssueName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleAddIssue()}
-          />
-          <button onClick={handleAddIssue}>Add</button>
-        </div>
-      )}
-
-      <div className="issue-summary">
-        <div className="issue-summary-left">
-          <h2 style={{ textDecoration: isPrinted ? 'line-through' : 'none', opacity: isPrinted ? 0.5 : 1 }}>
-            {selectedIssue}
-          </h2>
-          <span>{adsForIssue.length} ads · {adsForIssue.filter(ad => ad.placed[selectedIssue]).length} placed</span>
-          {isPrinted && <span className="printed-badge">✓ Printed</span>}
-        </div>
-        <button
-          className={isPrinted ? 'unprint-btn' : 'mark-printed-btn'}
-          onClick={() => onToggleIssuePrinted(selectedIssue)}
-        >
-          {isPrinted ? 'Mark as Unprinted' : '🖨 Mark as Printed'}
-        </button>
-      </div>
-
-      <table className="ads-table">
-        <thead>
-          <tr>
-            <th>Placed</th>
-            <th>Advertiser</th>
-            <th>Size</th>
-            <th>Sold By</th>
-            <th>Ad Copy</th>
-            <th>Notes</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {adsForIssue.map(ad => (
-            <tr key={ad.id} className={ad.placed[selectedIssue] ? 'placed' : ''}>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={!!ad.placed[selectedIssue]}
-                  onChange={() => onTogglePlaced(ad.id, selectedIssue)}
-                />
-              </td>
-              <td><strong>{ad.company}</strong></td>
-              <td>{ad.size}</td>
-              <td>{ad.soldBy}</td>
-              <td>
-                {ad.adCopy ? (
-                  <a href={ad.adCopy} target="_blank" rel="noreferrer">View ↗</a>
-                ) : (
-                  <span className="no-copy-warning">⚠️ Not received</span>
-                )}
-              </td>
-              <td>{ad.notes || '—'}</td>
-              <td>
-  <button className="edit-btn" onClick={() => onEditAd(ad)}>Edit</button>
-  <button className="delete-btn" onClick={() => {
-    if (window.confirm(`Delete ${ad.company}?`)) onDeleteAd(ad.id);
-  }}>Delete</button>
-</td>
-            </tr>
-          ))}
-          {adsForIssue.length === 0 && (
-            <tr><td colSpan="6" style={{textAlign:'center', color:'#aaa', padding:'24px'}}>No ads for this issue yet.</td></tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
+export default function IssuesView({ ads, issues, selected, onSelect, printed, busy, newIssue, newAd, togglePrint, place, edit, discard }) {
+  const [filter, setFilter] = useState('All');
+  const [query, setQuery] = useState('');
+  const rows = ads.filter(ad => ad.issues.includes(selected)).sort((a,b) => a.company.localeCompare(b.company));
+  const placed = rows.filter(ad => ad.placed[selected]).length;
+  const visible = rows.filter(ad => (filter === 'All' || !!ad.placed[selected] === (filter === 'Placed')) && ad.company.toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="issue-layout">
+    <aside><div className="aside-head"><h2>Issue index</h2><button className="round" onClick={newIssue} aria-label="Add issue">+</button></div>
+      <div className="index-list">{issues.map(i => <button key={i} aria-pressed={i === selected} onClick={() => { onSelect(i); setFilter('All'); setQuery(''); }}>
+        <span>{i}</span><span aria-label={printed.includes(i) ? 'printed' : 'advertisements'}>{printed.includes(i) ? '✓' : ads.filter(a => a.issues.includes(i)).length}</span>
+      </button>)}</div>
+    </aside>
+    <section key={selected} className="folio reveal">
+      {selected ? <><div className="folio-head"><div><p className="kicker">Placement ledger</p><h2>{selected}</h2></div>
+        <button className={'stamp ' + (printed.includes(selected) ? 'stamped' : '')} disabled={busy} onClick={togglePrint} aria-pressed={printed.includes(selected)}>{printed.includes(selected) ? '✓ Printed · Reopen' : 'Mark printed'}</button></div>
+      <div className="progress-label"><span>{placed} of {rows.length} placed</span><span>{rows.length ? Math.round(100*placed/rows.length) : 0}%</span></div>
+      <progress value={placed} max={rows.length || 1} aria-label="Ad placements complete" />
+      <div className="filterbar"><div className="switch" aria-label="Placement status">{['All','Open','Placed'].map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div>
+        <input aria-label="Search ads" type="search" placeholder="Find an advertiser…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+      <div className="entries">{visible.map(ad => <article key={ad.id} className="entry">
+        <button className={'check ' + (ad.placed[selected] ? 'checked' : '')} disabled={busy} aria-label={'Placement for ' + ad.company} aria-pressed={!!ad.placed[selected]} onClick={() => place(ad, !ad.placed[selected])}>{ad.placed[selected] && <span>✓</span>}</button>
+        <div className="entry-main"><h3>{ad.company}</h3><p>{[ad.size, ad.soldBy && 'Sold by ' + ad.soldBy].filter(Boolean).join(' · ')}</p>
+        {ad.notes && <p className="notes">{ad.notes}</p>}</div>
+        <div className="entry-side"><CopyLink value={ad.adCopy} /><div className="row-actions"><button onClick={() => edit(ad)}>Edit</button><button onClick={() => discard(ad)}>Delete</button></div></div>
+      </article>)}</div>
+      {!visible.length && <div className="empty"><h3>{rows.length ? 'No matching ads.' : 'An open page.'}</h3>{rows.length ? <button onClick={() => { setFilter('All'); setQuery(''); }}>Clear filters</button> : <button onClick={newAd}>Add an advertisement</button>}</div>}</> :
+      <div className="empty"><h2>Open your first issue.</h2><button onClick={newIssue}>Create issue</button></div>}
+    </section>
+  </div>;
 }
-
-export default IssuesView;
