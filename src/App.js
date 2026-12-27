@@ -18,6 +18,7 @@ import { auth, db } from './firebase';
 import Login from './Login';
 import Desk from './Desk';
 import { sampleAds, sampleIssues, startingIssues } from './ledger';
+import { feedback } from './Interaction';
 import './App.css';
 
 const meta = () => doc(db, 'meta', 'issues');
@@ -193,22 +194,23 @@ function SampleDesk({ onExit }) {
   );
 }
 
+const showSample = process.env.NODE_ENV === 'test' || process.env.REACT_APP_LOCAL_SAMPLE === 'true';
 export default function App() {
   const [user, setUser] = useState(undefined);
   const [sample, setSample] = useState(false);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   return (
-    <div>
+    <div {...feedback}>
       {user ? (
         <LiveDesk key={user.uid} user={user} />
-      ) : sample ? (
+      ) : showSample && sample ? (
         <SampleDesk onExit={() => setSample(false)} />
       ) : user === undefined ? (
         <p className="loading" role="status">
           Opening the desk…
         </p>
       ) : (
-        <Login onTour={() => setSample(true)} />
+        <Login onTour={showSample ? () => setSample(true) : null} />
       )}
     </div>
   );

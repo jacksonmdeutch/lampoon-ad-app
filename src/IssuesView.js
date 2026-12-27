@@ -1,116 +1,37 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Plus, Printer, Undo2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, ChevronDown, Plus, Printer, Undo2 } from 'lucide-react';
+import { Switch, Dropdown } from './Interaction';
 import { CopyLink, RowActions, SearchField } from './Press';
 
-const coverArt = {
-  Matt: 0,
-  Sterling: 1,
-  Destination: 2,
-  '150th': 3,
-  Commencement: 4,
-  Hamza: 5,
-  'Spring Follies': 5,
-  'Summer Number': 2,
-};
-
-function IssueShelf({ ads, issues, selected, choose, printed, newIssue }) {
-  const shelf = useRef(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
-
-  function measure() {
-    const { scrollLeft, scrollWidth, clientWidth } = shelf.current;
-    setEdges({ left: scrollLeft > 1, right: scrollWidth - clientWidth - scrollLeft > 1 });
-  }
-
-  useEffect(() => {
-    const list = shelf.current;
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    measure();
-    return () => observer.disconnect();
-  }, [issues.length]);
-
-  useEffect(() => {
-    const list = shelf.current;
-    const active = list.querySelector('[aria-pressed=true]');
-    if (!active) return;
-    if (
-      active.offsetLeft < list.scrollLeft ||
-      active.offsetLeft + active.offsetWidth > list.scrollLeft + list.clientWidth
-    ) {
-      list.scrollLeft = active.offsetLeft;
-    }
-  }, [selected]);
-
-  function move(direction) {
-    const list = shelf.current;
-    list.scrollBy({ left: direction * list.firstElementChild.offsetWidth });
-  }
-
+function IssuePicker({ issues, selected, onSelect, newIssue, printed }) {
   return (
-    <>
-      <div className="section-rule">
-        <h2>Issues</h2>
-        <div className="shelf-tools">
-          {(edges.left || edges.right) && (
-            <>
-              <button
-                className="icon-button"
-                aria-label="Earlier issues"
-                disabled={!edges.left}
-                onClick={() => move(-1)}
-              >
-                <ChevronLeft />
-              </button>
-              <button
-                className="icon-button"
-                aria-label="Later issues"
-                disabled={!edges.right}
-                onClick={() => move(1)}
-              >
-                <ChevronRight />
-              </button>
-            </>
-          )}
-          <button className="link" onClick={newIssue} aria-label="Add issue">
-            <Plus />
-            New issue
+    <Dropdown
+      className="picker"
+      label={'Choose issue, ' + selected}
+      trigger={
+        <>
+          <span className="reveal" key={selected}>
+            {selected}
+          </span>
+          <ChevronDown />
+        </>
+      }
+    >
+      <div className="issue-list">
+        {issues.map((name) => (
+          <button key={name} aria-pressed={name === selected} onClick={() => onSelect(name)}>
+            <span>{name}</span>
+            {printed.includes(name) && <Printer aria-label="Printed" />}
+            {name === selected && <Check />}
           </button>
-        </div>
+        ))}
       </div>
-      <div className="shelf" ref={shelf} role="group" aria-label="Current issue" onScroll={measure}>
-        {issues.map((name, index) => {
-          const entries = ads.filter((ad) => ad.issues.includes(name));
-          const count = entries.filter((ad) => ad.placed[name]).length;
-          const art = Object.hasOwn(coverArt, name) ? coverArt[name] : index % 6;
-          return (
-            <button
-              key={name}
-              className="edition"
-              aria-pressed={name === selected}
-              onClick={() => choose(name)}
-            >
-              <span className="cover" aria-hidden="true">
-                <span>Lampoon</span>
-                <span className={'engraving art-' + art} />
-              </span>
-              <span className="edition-info">
-                <strong>{name}</strong>
-                <span>
-                  {count} of {entries.length} placed
-                </span>
-                {printed.includes(name) && (
-                  <em>
-                    <Check />
-                    Printed
-                  </em>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </>
+      <hr />
+      <button onClick={newIssue} aria-label="Add issue">
+        <Plus />
+        New issue
+      </button>
+    </Dropdown>
   );
 }
 
@@ -155,20 +76,20 @@ export default function IssuesView({
 
   return (
     <div className="issue-layout">
-      <IssueShelf
-        ads={ads}
-        issues={issues}
-        selected={selected}
-        choose={onSelect}
-        printed={printed}
-        newIssue={newIssue}
-      />
       {selected ? (
         <section className="folio" aria-label={'Placements for ' + selected}>
           <div className="folio-head">
-            <h2 key={selected} className="reveal">
-              {selected}
-            </h2>
+            <div className="issue-title">
+              <IssuePicker {...{ issues, selected, onSelect, newIssue, printed }} />
+              <div className="tally">
+                <span className="meter" aria-hidden="true">
+                  <span style={{ transform: 'scaleX(' + placed / (rows.length || 1) + ')' }} />
+                </span>
+                <span aria-live="polite">
+                  {placed} of {rows.length} placed
+                </span>
+              </div>
+            </div>
             <button
               className={'stamp ' + (printedAlready ? 'stamped' : '')}
               disabled={busy}
@@ -189,7 +110,7 @@ export default function IssuesView({
             </button>
           </div>
           <div className="filterbar">
-            <div className="switch" role="group" aria-label="Placement status">
+            <Switch label="Placement status" value={filter}>
               {Object.entries(counts).map(([name, count]) => (
                 <button
                   key={name}
@@ -201,7 +122,7 @@ export default function IssuesView({
                   <span>{count}</span>
                 </button>
               ))}
-            </div>
+            </Switch>
             <SearchField label="Search ads" value={query} onChange={setQuery} />
           </div>
           {visible.length > 0 && (
@@ -215,8 +136,13 @@ export default function IssuesView({
             </div>
           )}
           <div key={selected + ':' + filter} className="entries reveal">
-            {visible.map((ad) => (
-              <article key={ad.id} className="entry" aria-label={ad.company}>
+            {visible.map((ad, index) => (
+              <article
+                key={ad.id}
+                className="entry"
+                style={{ '--order': Math.min(index, 7) }}
+                aria-label={ad.company}
+              >
                 <button
                   className={'check ' + (ad.placed[selected] ? 'checked' : '')}
                   disabled={busy}

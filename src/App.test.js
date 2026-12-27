@@ -62,7 +62,25 @@ test('the missing-copy filter follows the selected issue and resets when switchi
   fireEvent.click(screen.getByRole('button', { name: /sample issue/i }));
   fireEvent.click(screen.getByRole('button', { name: 'Missing copy' }));
   expect(screen.getAllByRole('article')).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: /Choose issue/ }));
   fireEvent.click(screen.getByRole('button', { name: /Commencement/ }));
   expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getAllByRole('article')).toHaveLength(2);
+});
+
+test('staff entrance has no external links and desk tools close on Escape', () => {
+  render(<App />);
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  const button = (name) => screen.getByRole('button', { name });
+  fireEvent.click(button('Sample issue'));
+  expect(screen.queryByText('Import CSV')).not.toBeInTheDocument();
+  fireEvent.click(button('More actions'));
+  fireEvent.keyDown(button('Import CSV'), { key: 'Escape' });
+  expect(button('More actions')).toHaveFocus();
+  expect(button('More actions')).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button('More actions'));
+  fireEvent.click(button('Advertisers'));
+  expect(screen.getByRole('heading', { name: 'Advertisers' })).toBeInTheDocument();
+  fireEvent.click(button('Back to ads'));
+  expect(button(/Choose issue/)).toBeInTheDocument();
 });

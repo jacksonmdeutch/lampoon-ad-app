@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { CopyLink, RowActions, SearchField } from './Press';
 
 export default function AdvertisersView({ ads, onSelectIssue, edit, discard }) {
@@ -36,7 +37,7 @@ export default function AdvertisersView({ ads, onSelectIssue, edit, discard }) {
               <span>
                 {placed} / {count} placed
               </span>
-              <b aria-hidden="true">{open ? '−' : '+'}</b>
+              <Plus aria-hidden="true" />
             </button>
             {open && (
               <div className="company-body reveal">
