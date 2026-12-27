@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { KeyRound, BookOpenText, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { auth } from './firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { Rail, Title, Plate } from './Press';
 
 export default function Login({ onTour }) {
   const [show, setShow] = useState(false);
@@ -28,62 +27,50 @@ export default function Login({ onTour }) {
     }
   }
   return (
-    <div className="shell front">
-      <Rail>
-        <a className="current" href="#staff">
-          <KeyRound />
-          Staff entrance
-        </a>
-        <button onClick={onTour}>
-          <BookOpenText />
-          Sample issue
-        </button>
-      </Rail>
-      <main>
-        <Title />
-        <div className="section-rule">
-          <h2>Staff entrance</h2>
+    <main className="entrance">
+      <section className="login-panel" aria-label="Staff sign-in">
+        <div className="masthead">
+          <span aria-hidden="true" className="ibis" />
+          <h1>The Harvard Lampoon</h1>
+          <p>Ad Desk</p>
         </div>
-        <div className="front-grid">
-          <section className="login-panel" id="staff" aria-label="Staff sign-in">
-            <form onSubmit={login}>
-              <label>
-                Email address
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="you@example.com"
-                  required
-                />
-              </label>
-              <label>
-                Password
-                <span className="password">
-                  <input
-                    name="password"
-                    type={show ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                  />
-                  <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>
-                    {show ? 'Hide' : 'Show'}
-                  </button>
-                </span>
-              </label>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button className="primary enter" disabled={busy}>
-                {busy ? 'Opening the desk…' : 'Enter the desk'} <ArrowRight />
+        <form onSubmit={login}>
+          <label>
+            Email address
+            <input
+              name="email"
+              type="email"
+              autoComplete="username"
+              placeholder="you@example.com"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <span className="password">
+              <input
+                name="password"
+                type={show ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+              />
+              <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>
+                {show ? 'Hide' : 'Show'}
               </button>
-            </form>
-          </section>
-          <Plate />
-        </div>
-      </main>
-    </div>
+            </span>
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="primary enter" disabled={busy}>
+            {busy ? 'Opening the desk…' : 'Enter the desk'} <ArrowRight />
+          </button>
+        </form>
+
+        {onTour && <button onClick={onTour}>Sample issue</button>}
+      </section>
+    </main>
   );
 }

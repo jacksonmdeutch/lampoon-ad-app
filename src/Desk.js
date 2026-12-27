@@ -3,8 +3,9 @@ import IssuesView from './IssuesView';
 import AdvertisersView from './AdvertisersView';
 import AdForm from './AdForm';
 import ImportCSV from './ImportCSV';
-import { Rail, Title, Modal, Notice } from './Press';
-import { BookOpenText, ContactRound, FileDown, FileUp, LogOut, Plus } from 'lucide-react';
+import { Modal, Notice } from './Press';
+import { Ellipsis, BookOpenText, ContactRound, FileDown, FileUp, LogOut, Plus } from 'lucide-react';
+import { Dropdown } from './Interaction';
 import { exportCSV } from './ledger';
 
 export default function Desk({
@@ -74,42 +75,49 @@ export default function Desk({
   };
   return (
     <div className="shell desk">
-      <Rail
-        account={
-          <button title={identity} onClick={() => act(onExit, 'Desk closed')}>
-            <LogOut />
-            {sample ? 'Exit sample' : 'Sign out'}
+      <header className="top">
+        <div className="top-inner">
+          <h1>
+            <span className="ibis" aria-hidden="true" />
+            Lampoon <span className="desk-name">Ad Desk</span>
+          </h1>
+          <button className="new-ad" onClick={() => open({ type: 'new' })}>
+            <Plus /> New ad
           </button>
-        }
-        transfers={
-          <>
+          <Dropdown label="More actions" className="tools" trigger={<Ellipsis />}>
+            <button onClick={() => setView(view === 'issues' ? 'advertisers' : 'issues')}>
+              {view === 'issues' ? (
+                <>
+                  <ContactRound />
+                  Advertisers
+                </>
+              ) : (
+                <>
+                  <BookOpenText />
+                  Back to ads
+                </>
+              )}
+            </button>
             <button onClick={() => open({ type: 'import' })}>
-              <FileUp />
-              Import CSV
+              <FileUp /> Import CSV
             </button>
-            <button onClick={download} title="Download all advertisements">
-              <FileDown />
-              Export CSV
+            <button onClick={download}>
+              <FileDown /> Export CSV
             </button>
-          </>
-        }
-      >
-        <button aria-pressed={view === 'issues'} onClick={() => setView('issues')}>
-          <BookOpenText />
-          Issue ledger
-        </button>
-        <button aria-pressed={view === 'advertisers'} onClick={() => setView('advertisers')}>
-          <ContactRound />
-          Advertisers
-        </button>
-      </Rail>
+            <hr />
+            <button title={identity} onClick={() => act(onExit, 'Desk closed')}>
+              <LogOut />
+              {sample ? 'Exit sample' : 'Sign out'}
+            </button>
+          </Dropdown>
+        </div>
+      </header>
       <main>
-        <Title>
-          <button className="primary" onClick={() => open({ type: 'new' })}>
-            <Plus />
-            New ad
+        {view === 'advertisers' && (
+          <button className="back" onClick={() => setView('issues')}>
+            <BookOpenText /> Back to ads
           </button>
-        </Title>
+        )}
         {sample && <p className="sample-note">Sample edition · Changes last this visit.</p>}
         {error && !modal && (
           <p className="error" role="alert">
