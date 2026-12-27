@@ -3,7 +3,7 @@ import IssuesView from './IssuesView';
 import AdvertisersView from './AdvertisersView';
 import AdForm from './AdForm';
 import ImportCSV from './ImportCSV';
-import { Footer, Masthead, Modal } from './Press';
+import { Rail, Title, Modal } from './Press';
 import { exportCSV } from './ledger';
 
 export default function Desk({ sample, ads, issues, printed, identity, onExit, save, addIssue, setPrinted, place, remove, importGroup }) {
@@ -38,23 +38,22 @@ export default function Desk({ sample, ads, issues, printed, identity, onExit, s
     announce('CSV exported');
   }
   const actions = { edit: ad => open({ type: 'edit', ad }), discard: ad => open({ type: 'delete', ad }) };
-  const total = ads.reduce((n, ad) => n + ad.issues.length, 0);
-  const done = ads.reduce((n, ad) => n + ad.issues.filter(i => ad.placed[i]).length, 0);
   return <div className="shell desk">
-    <Masthead><span className="identity">{identity}</span><button className="quiet" onClick={() => act(onExit, 'Desk closed')}>{sample ? 'Exit sample' : 'Sign out'} ↗</button></Masthead>
-    <div className="dateline"><span>Advertising department</span><span>{sample ? 'Sample data · Changes last this visit' : 'Staff edition'}</span></div>
-    <main>
-      <div className="desk-title"><div><h1>The Ad <i>Desk<span>.</span></i></h1><p className="deck">{done} of {total} placements in print layout</p></div>
-        <img className="desk-plate" src={process.env.PUBLIC_URL + '/castle-proof.webp'} alt="" /></div>
-      <div className="toolstrip"><nav aria-label="Ledger view">{[['issues','Issue ledger'],['advertisers','Advertisers']].map(([id,label]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</nav>
-        <div className="tools"><button onClick={() => open({ type: 'import' })}>↑ Import CSV</button><button onClick={download}>↓ Export CSV</button><button className="primary" onClick={() => open({ type: 'new' })}>+ New ad</button></div></div>
+    <Rail account={<button title={identity} onClick={() => act(onExit, 'Desk closed')}>{sample ? 'Exit sample' : 'Sign out'} ↗</button>}>
+      <button aria-pressed={view === 'issues'} onClick={() => setView('issues')}><span aria-hidden="true">▤</span> Issue ledger</button>
+      <button aria-pressed={view === 'advertisers'} onClick={() => setView('advertisers')}><span aria-hidden="true">♧</span> Advertisers</button>
+      <button onClick={() => open({ type: 'import' })}>↑ Import CSV</button>
+      <button onClick={download}>↓ Export CSV</button>
+    </Rail>
+    <main><Title><button className="primary" onClick={() => open({ type: 'new' })}>+ New ad</button></Title>
+      {sample && <p className="sample-note">Sample issue · Changes last this visit.</p>}
       {error && !modal && <p className="error" role="alert">{error}</p>}
       {view === 'issues' ? <IssuesView ads={ads} issues={issueNames} selected={selected} onSelect={setCurrent} printed={printed} busy={busy}
         newIssue={() => open({ type: 'issue' })} newAd={() => open({ type: 'new' })}
         togglePrint={() => act(() => setPrinted(selected, !printed.includes(selected)), printed.includes(selected) ? 'Issue reopened' : 'Stamped as printed')}
         place={(ad, value) => act(() => place(ad.id, selected, value), value ? 'Placement recorded' : 'Placement reopened')} {...actions} /> :
         <AdvertisersView ads={ads} onSelectIssue={i => { setCurrent(i); setView('issues'); }} {...actions} />}
-    </main><Footer />
+    </main>
     {notice && <div className="toast" role="status" key={notice.id}><span aria-hidden="true">✓</span> {notice.text}</div>}
     {['edit','new'].includes(modal?.type) && <AdForm ad={modal.ad} initialIssue={view === 'issues' ? selected : null} issues={issueNames} save={async (...args) => { await save(...args); announce('Advertisement filed'); }} onClose={() => open(null)} />}
     {modal?.type === 'import' && <ImportCSV issues={issueNames} importGroup={importGroup} onDone={count => { open(null); announce(count + ' ads imported'); }} onClose={() => open(null)} />}

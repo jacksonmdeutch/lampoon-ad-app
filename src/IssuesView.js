@@ -8,19 +8,16 @@ export default function IssuesView({ ads, issues, selected, onSelect, printed, b
   const placed = rows.filter(ad => ad.placed[selected]).length;
   const visible = rows.filter(ad => (filter === 'All' || !!ad.placed[selected] === (filter === 'Placed')) && ad.company.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="issue-layout">
-    <aside><div className="aside-head"><h2>Issue index</h2><button className="round" onClick={newIssue} aria-label="Add issue">+</button></div>
-      <div className="index-list">{issues.map(i => <button key={i} aria-pressed={i === selected} onClick={() => { onSelect(i); setFilter('All'); setQuery(''); }}>
-        <span>{i}</span><span aria-label={printed.includes(i) ? 'printed' : 'advertisements'}>{printed.includes(i) ? '✓' : ads.filter(a => a.issues.includes(i)).length}</span>
-      </button>)}</div>
-    </aside>
-    <section key={selected} className="folio reveal">
-      {selected ? <><div className="folio-head"><div><p className="kicker">Placement ledger</p><h2>{selected}</h2></div>
+    <div className="section-rule"><h2>Issue ledger</h2><button className="link" onClick={newIssue} aria-label="Add issue">+ Issue</button></div>
+    <section className="folio">
+      {selected ? <><div className="folio-head"><select aria-label="Current issue" value={selected} onChange={e => { onSelect(e.target.value); setFilter('All'); setQuery(''); }}>
+        {issues.map(i => <option key={i} value={i}>{i}</option>)}</select>
         <button className={'stamp ' + (printed.includes(selected) ? 'stamped' : '')} disabled={busy} onClick={togglePrint} aria-pressed={printed.includes(selected)}>{printed.includes(selected) ? '✓ Printed · Reopen' : 'Mark printed'}</button></div>
-      <div className="progress-label"><span>{placed} of {rows.length} placed</span><span>{rows.length ? Math.round(100*placed/rows.length) : 0}%</span></div>
+      <div className="progress-label"><span>{placed} of {rows.length} placed</span></div>
       <progress value={placed} max={rows.length || 1} aria-label="Ad placements complete" />
       <div className="filterbar"><div className="switch" aria-label="Placement status">{['All','Open','Placed'].map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div>
         <input aria-label="Search ads" type="search" placeholder="Find an advertiser…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-      <div className="entries">{visible.map(ad => <article key={ad.id} className="entry">
+      <div key={selected} className="entries reveal">{visible.map(ad => <article key={ad.id} className="entry">
         <button className={'check ' + (ad.placed[selected] ? 'checked' : '')} disabled={busy} aria-label={'Placement for ' + ad.company} aria-pressed={!!ad.placed[selected]} onClick={() => place(ad, !ad.placed[selected])}>{ad.placed[selected] && <span>✓</span>}</button>
         <div className="entry-main"><h3>{ad.company}</h3><p>{[ad.size, ad.soldBy && 'Sold by ' + ad.soldBy].filter(Boolean).join(' · ')}</p>
         {ad.notes && <p className="notes">{ad.notes}</p>}</div>
