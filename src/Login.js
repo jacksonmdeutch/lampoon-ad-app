@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Wordmark } from './Brand';
 import { auth } from './firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
@@ -8,45 +9,32 @@ function Login() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
+  const handleLogin = async e => {
+    e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (err) {
-      setError('Invalid email or password. Please try again.');
+      setError('That email and password don’t match. Try again.');
     }
     setLoading(false);
   };
 
   return (
-    <div className="login-page">
-      <div className="login-box">
-        <h1>Lampoon <span>Ad Tracker</span></h1>
-        <p>Sign in to continue</p>
-
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleLogin()}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleLogin()}
-        />
-
-        {error && <p className="login-error">{error}</p>}
-
-        <button className="login-btn" onClick={handleLogin} disabled={loading}>
-          {loading ? 'Signing in...' : 'Sign In'}
-        </button>
-      </div>
-    </div>
+    <div className="login-page"><form className="login" onSubmit={handleLogin}>
+      <h1><span className="sr-only">Lampoon Ads</span><Wordmark /></h1>
+      <label>
+        <span>Email</span>
+        <input type="email" name="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
+      </label>
+      <label>
+        <span>Password</span>
+        <input type="password" name="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
+    </form></div>
   );
 }
 

@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import IssuesView from './IssuesView';
 import AdvertisersView from './AdvertisersView';
 import AddAdForm from './AddAdForm';
 import EditAdForm from './EditAdForm';
 import ImportCSV from './ImportCSV';
-import { db } from './firebase';
 import Login from './Login';
-import { auth } from './firebase';
+import Intro, { introSeen } from './Intro';
+import Dialog from './Dialog';
+import { Crest, Wordmark } from './Brand';
+import { mergeIssues } from './sheetSync';
+import { db, auth } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   collection,
@@ -17,20 +20,25 @@ import {
   doc,
   setDoc,
   deleteDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 function App() {
   const [view, setView] = useState('issues');
+  const [showIntro, setShowIntro] = useState(() => !introSeen());
   const [ads, setAds] = useState([]);
   const [issues, setIssues] = useState([]);
   const [printedIssues, setPrintedIssues] = useState([]);
   const [showAddAd, setShowAddAd] = useState(false);
   const [editingAd, setEditingAd] = useState(null);
+  const [deletingAd, setDeletingAd] = useState(null);
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+
+  const endIntro = useCallback(() => setShowIntro(false), []);
 
   // Load ads from Firebase in real time
 useEffect(() => {
@@ -166,46 +174,35 @@ useEffect(() => {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="app">
-        <div className="loading">Loading Lampoon Ad Tracker...</div>
-      </div>
-    );
+  // One batch, so the sheet lands completely or not at all.
+  const handleSync = async (plan, sheet, extras) => {
+    const batch = writeBatch(db);
+    plan.added.forEach(ad => batch.set(doc(collection(db, 'ads')), ad));
+    plan.updated.forEach(({ id, changes }) => batch.update(doc(db, 'ads', id), changes));
+    extras.forEach(({ id }) => batch.delete(doc(db, 'ads', id)));
+    batch.update(doc(db, 'meta', 'issues'), { list: mergeIssues(issues, sheet) });
+    await batch.commit();
+  };
+
+  const intro = showIntro && <Intro onDone={endIntro} />;
+
+  if (authLoading || (user && loading)) {
+    return <>{intro || <p className="loading">Loading…</p>}</>;
   }
-  
+
   if (!user) {
-    return <Login />;
-  }
-  
-  if (loading) {
-    return (
-      <div className="app">
-        <div className="loading">Loading your data...</div>
-      </div>
-    );
-  }
-  
-  if (!user) {
-    return <Login />;
+    return <><Login />{intro}</>;
   }
 
   return (
-    <div className="app">
-      <header className="header">
-        <h1>Lampoon <span>Ad Tracker</span></h1>
-        <span className="user-info">
-  {user.email} · <button className="signout-btn" onClick={() => signOut(auth)}>Sign out</button>
-</span>
-        <div className="header-right">
-          <button className="export-btn" onClick={handleExportCSV}>↓ Export CSV</button>
-          <button className="export-btn" onClick={() => setShowImport(true)}>↑ Import CSV</button>
-          <button className="add-ad-btn" onClick={() => setShowAddAd(true)}>+ Add Ad</button>
-          <nav>
-            <button className={view === 'issues' ? 'active' : ''} onClick={() => setView('issues')}>By Issue</button>
-            <button className={view === 'advertisers' ? 'active' : ''} onClick={() => setView('advertisers')}>By Advertiser</button>
-          </nav>
-        </div>
+    <div className="shell">
+      <header className="top">
+        <div className="brand"><Crest /><Wordmark /></div>
+        <nav aria-label="Main">
+          <button className="link" aria-current={view === 'issues' ? 'page' : undefined} onClick={() => setView('issues')}>Issues</button>
+          <button className="link" aria-current={view === 'advertisers' ? 'page' : undefined} onClick={() => setView('advertisers')}>Advertisers</button>
+        </nav>
+        <button className="new-ad" onClick={() => setShowAddAd(true)}>New ad</button>
       </header>
 
       <main>
@@ -214,49 +211,51 @@ useEffect(() => {
             ads={ads}
             issues={issues}
             printedIssues={printedIssues}
-            selectedIssue={selectedIssue}
+            selectedIssue={selectedIssue || issues[0]}
+            onSelectIssue={setSelectedIssue}
             onTogglePlaced={handleTogglePlaced}
             onAddIssue={handleAddIssue}
             onToggleIssuePrinted={handleToggleIssuePrinted}
             onEditAd={setEditingAd}
-            onDeleteAd={handleDeleteAd}
+            onDeleteAd={setDeletingAd}
           />
         )}
         {view === 'advertisers' && (
           <AdvertisersView
             ads={ads}
             issues={issues}
+            printedIssues={printedIssues}
             onSelectIssue={handleSelectIssue}
             onEditAd={setEditingAd}
-            onDeleteAd={handleDeleteAd}
+            onDeleteAd={setDeletingAd}
           />
         )}
       </main>
 
-      {showAddAd && (
-        <AddAdForm
-          issues={issues}
-          onAddAd={handleAddAd}
-          onClose={() => setShowAddAd(false)}
-        />
-      )}
+      <footer className="bottom">
+        <button className="link" onClick={() => setShowImport(true)}>Update from sheet</button>
+        <button className="link" onClick={handleExportCSV}>Export</button>
+        <button className="link" title={user.email} onClick={() => signOut(auth)}>Sign out</button>
+      </footer>
 
-      {editingAd && (
-        <EditAdForm
-          ad={editingAd}
-          issues={issues}
-          onSave={handleEditAd}
-          onClose={() => setEditingAd(null)}
-        />
+      {showAddAd && <AddAdForm issues={issues} onAddAd={handleAddAd} onClose={() => setShowAddAd(false)} />}
+      {editingAd && <EditAdForm ad={editingAd} issues={issues} onSave={handleEditAd} onClose={() => setEditingAd(null)} />}
+      {showImport && <ImportCSV ads={ads} issues={issues} onImport={handleImportAds} onSync={handleSync} onClose={() => setShowImport(false)} />}
+      {deletingAd && (
+        <Dialog title={`Delete ${deletingAd.company}?`} className="dialog-small" onClose={() => setDeletingAd(null)}>
+          <p>
+            {deletingAd.issues.length > 1
+              ? `This removes the ad from ${deletingAd.issues.join(', ')}. `
+              : 'This removes the ad from the tracker. '}
+            You can’t undo it.
+          </p>
+          <div className="dialog-actions">
+            <button className="link quiet" autoFocus onClick={() => setDeletingAd(null)}>Keep it</button>
+            <button className="btn" onClick={() => { handleDeleteAd(deletingAd.id); setDeletingAd(null); }}>Delete ad</button>
+          </div>
+        </Dialog>
       )}
-
-{showImport && (
-  <ImportCSV
-    issues={issues}
-    onImport={handleImportAds}
-    onClose={() => setShowImport(false)}
-  />
-)}
+      {intro}
     </div>
   );
 }

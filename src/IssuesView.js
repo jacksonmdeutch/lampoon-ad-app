@@ -1,115 +1,112 @@
 import React, { useState } from 'react';
+import PageDiagram from './PageDiagram';
+import AdCopy from './AdCopy';
+import useFlip from './useFlip';
+import { plural } from './adHelpers';
+import { colorsFor, colorVars } from './issueColors';
 
-function IssuesView({ ads, issues, printedIssues, selectedIssue: initialIssue, onTogglePlaced, onAddIssue, onToggleIssuePrinted, onEditAd, onDeleteAd }) {
-  const [selectedIssue, setSelectedIssue] = useState(initialIssue || issues[0]);
+// Ads that are sold but not assigned to an issue get a group of their own.
+const UNASSIGNED = 'No issue yet';
+
+function IssuesView({ ads, issues, printedIssues, selectedIssue, onSelectIssue, onTogglePlaced, onAddIssue, onToggleIssuePrinted, onEditAd, onDeleteAd }) {
   const [newIssueName, setNewIssueName] = useState('');
   const [showAddIssue, setShowAddIssue] = useState(false);
-  
+  const listRef = useFlip(selectedIssue);
 
-  const adsForIssue = ads.filter(ad => ad.issues.includes(selectedIssue));
+  const unassigned = ads.filter(ad => ad.issues.length === 0);
+  const showingUnassigned = selectedIssue === UNASSIGNED;
+  const names = unassigned.length || showingUnassigned ? [...issues, UNASSIGNED] : issues;
+  const isPlaced = ad => !!ad.placed[selectedIssue];
+  const adsForIssue = showingUnassigned ? unassigned : ads.filter(ad => ad.issues.includes(selectedIssue));
+  const placed = adsForIssue.filter(isPlaced);
+  const ordered = [...adsForIssue.filter(ad => !isPlaced(ad)), ...placed];
   const isPrinted = printedIssues.includes(selectedIssue);
 
-  const handleAddIssue = () => {
-    if (newIssueName.trim()) {
-      onAddIssue(newIssueName.trim());
-      setSelectedIssue(newIssueName.trim());
-      setNewIssueName('');
-      setShowAddIssue(false);
-    }
+  const handleAddIssue = e => {
+    e.preventDefault();
+    const name = newIssueName.trim();
+    if (!name) return;
+    onAddIssue(name);
+    onSelectIssue(name);
+    setNewIssueName('');
+    setShowAddIssue(false);
   };
 
   return (
-    <div>
-      <div className="issue-tabs">
-        {issues.map(issue => (
+    <div style={colorVars(colorsFor(showingUnassigned ? null : selectedIssue, issues))}>
+      <div className="band">
+      <h1 className="sr-only">Issues</h1>
+      <div className="issues">
+        {names.map(issue => (
           <button
             key={issue}
-            className={`${selectedIssue === issue ? 'active' : ''} ${printedIssues.includes(issue) ? 'printed' : ''}`}
-            onClick={() => setSelectedIssue(issue)}
+            className={printedIssues.includes(issue) ? 'printed' : ''}
+            aria-pressed={selectedIssue === issue}
+            onClick={() => onSelectIssue(issue)}
           >
-            {printedIssues.includes(issue) ? '✓ ' : ''}{issue}
+            {issue}
+            {printedIssues.includes(issue) && <span className="sr-only"> (printed)</span>}
           </button>
         ))}
-        <button className="add-issue-btn" onClick={() => setShowAddIssue(!showAddIssue)}>
-          + Add Issue
-        </button>
+        {!showAddIssue && (
+          <button className="issues-add" aria-label="Add an issue" title="Add an issue" onClick={() => setShowAddIssue(true)}>+</button>
+        )}
       </div>
 
       {showAddIssue && (
-        <div className="add-issue-form">
+        <form className="inline-add" onSubmit={handleAddIssue}>
           <input
-            type="text"
-            placeholder="Issue name (e.g. Lauren's Issue)"
-            value={newIssueName}
+            type="text" autoFocus aria-label="Issue name" placeholder="Issue name" value={newIssueName}
             onChange={e => setNewIssueName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleAddIssue()}
+            onKeyDown={e => e.key === 'Escape' && setShowAddIssue(false)}
           />
-          <button onClick={handleAddIssue}>Add</button>
-        </div>
+          <button className="link">Add issue</button>
+          <button type="button" className="link quiet" onClick={() => setShowAddIssue(false)}>Cancel</button>
+        </form>
       )}
 
-      <div className="issue-summary">
-        <div className="issue-summary-left">
-          <h2 style={{ textDecoration: isPrinted ? 'line-through' : 'none', opacity: isPrinted ? 0.5 : 1 }}>
-            {selectedIssue}
-          </h2>
-          <span>{adsForIssue.length} ads · {adsForIssue.filter(ad => ad.placed[selectedIssue]).length} placed</span>
-          {isPrinted && <span className="printed-badge">✓ Printed</span>}
-        </div>
-        <button
-          className={isPrinted ? 'unprint-btn' : 'mark-printed-btn'}
-          onClick={() => onToggleIssuePrinted(selectedIssue)}
-        >
-          {isPrinted ? 'Mark as Unprinted' : '🖨 Mark as Printed'}
-        </button>
       </div>
 
-      <table className="ads-table">
-        <thead>
-          <tr>
-            <th>Placed</th>
-            <th>Advertiser</th>
-            <th>Size</th>
-            <th>Sold By</th>
-            <th>Ad Copy</th>
-            <th>Notes</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {adsForIssue.map(ad => (
-            <tr key={ad.id} className={ad.placed[selectedIssue] ? 'placed' : ''}>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={!!ad.placed[selectedIssue]}
-                  onChange={() => onTogglePlaced(ad.id, selectedIssue)}
-                />
-              </td>
-              <td><strong>{ad.company}</strong></td>
-              <td>{ad.size}</td>
-              <td>{ad.soldBy}</td>
-              <td>
-                {ad.adCopy ? (
-                  <a href={ad.adCopy} target="_blank" rel="noreferrer">View ↗</a>
-                ) : (
-                  <span className="no-copy-warning">⚠️ Not received</span>
-                )}
-              </td>
-              <td>{ad.notes || '—'}</td>
-              <td>
-  <button className="edit-btn" onClick={() => onEditAd(ad)}>Edit</button>
-  <button className="delete-btn" onClick={() => {
-    if (window.confirm(`Delete ${ad.company}?`)) onDeleteAd(ad.id);
-  }}>Delete</button>
-</td>
-            </tr>
-          ))}
-          {adsForIssue.length === 0 && (
-            <tr><td colSpan="6" style={{textAlign:'center', color:'#aaa', padding:'24px'}}>No ads for this issue yet.</td></tr>
-          )}
-        </tbody>
-      </table>
+      {selectedIssue && (
+        <section key={selectedIssue} className="fade sheet">
+          <div className="status">
+            <p>{plural(adsForIssue.length, 'ad')}{showingUnassigned ? ' waiting for an issue' : `, ${placed.length} placed`}{isPrinted && ', printed'}</p>
+            {!showingUnassigned && <button className="link" onClick={() => onToggleIssuePrinted(selectedIssue)}>
+              {isPrinted ? 'Mark as unprinted' : 'Mark as printed'}
+            </button>}
+          </div>
+
+          {adsForIssue.length === 0 && <p className="empty">No ads in this issue yet.</p>}
+
+          <ul className="ads" ref={listRef}>
+            {ordered.map(ad => (
+              <li key={ad.id} data-flip={ad.id} className={`ad ${isPlaced(ad) ? 'ad-placed' : ''}`}>
+                {showingUnassigned ? <PageDiagram size={ad.size} /> : <button
+                  className="place"
+                  role="checkbox"
+                  aria-checked={isPlaced(ad)}
+                  aria-label={`${ad.company} placed in ${selectedIssue}`}
+                  title={isPlaced(ad) ? 'Placed' : 'Mark as placed'}
+                  onClick={() => onTogglePlaced(ad.id, selectedIssue)}
+                >
+                  <PageDiagram size={ad.size} inked={isPlaced(ad)} />
+                </button>}
+                <h2>{ad.company}</h2>
+                <p className="ad-size">{ad.size}</p>
+                <p className="ad-seller">{ad.soldBy}</p>
+                <p className="ad-note">{[showingUnassigned && ad.numIssues > 0 && `${plural(ad.numIssues, 'issue')} sold`, ad.notes].filter(Boolean).join('. ')}</p>
+                <div className="ad-actions">
+                  <AdCopy value={ad.adCopy} />
+                  <span className="reveal">
+                    <button className="link" onClick={() => onEditAd(ad)} aria-label={`Edit ${ad.company}`}>Edit</button>
+                    <button className="link" onClick={() => onDeleteAd(ad)} aria-label={`Delete ${ad.company}`}>Delete</button>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
