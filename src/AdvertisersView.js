@@ -10,7 +10,7 @@ export default function AdvertisersView({ ads, onSelectIssue, edit, discard }) {
     groups.get(ad.company).push(ad);
   }
   const filtered = [...groups].filter(([name]) => name.toLowerCase().includes(search.trim().toLowerCase())).sort(([a],[b]) => a.localeCompare(b));
-  return <section className="directory reveal"><div className="dir-head"><div><p className="kicker">{groups.size} advertisers on file</p><h2>Advertiser directory</h2></div>
+  return <section className="directory reveal"><div className="section-rule"><h2>Advertisers</h2></div><div className="dir-head"><p>{groups.size} on file</p>
     <input type="search" aria-label="Search advertisers" placeholder="Search advertisers…" value={search} onChange={e => setSearch(e.target.value)} /></div>
     {filtered.map(([company, records]) => {
       const count = records.reduce((n,a) => n + a.issues.length, 0);

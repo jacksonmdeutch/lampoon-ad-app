@@ -12,7 +12,7 @@ beforeAll(() => { window.scrollTo = jest.fn(); });
 
 test('opens the sample issue without staff credentials and records a placement', () => {
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /explore a sample/i }));
+  fireEvent.click(screen.getByRole('button', { name: /sample issue/i }));
   const placement = screen.getByRole('button', { name: 'Placement for The Crooked Quill' });
   expect(placement).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(placement);

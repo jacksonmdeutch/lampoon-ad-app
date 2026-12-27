@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { auth } from './firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { Footer, Masthead, Plate } from './Press';
+import { Rail, Title, Plate } from './Press';
 
 export default function Login({ onTour }) {
   const [show, setShow] = useState(false);
@@ -18,22 +18,18 @@ export default function Login({ onTour }) {
     } finally { setBusy(false); }
   }
   return <div className="shell front">
-    <Masthead><a className="quiet" href="https://www.harvardlampoon.com/" target="_blank" rel="noreferrer">The magazine ↗</a></Masthead>
-    <div className="dateline"><span>Cambridge, Massachusetts</span><span>Business office</span></div>
-    <main className="front-grid">
-      <section className="cover"><p className="kicker"><span className="line"/> Advertising department</p>
-        <h1>The Ad <i>Desk<span>.</span></i></h1>
-        <p className="deck">The business of putting ads in print.</p><Plate />
-      </section>
-      <section className="login-panel">
-        <div className="seal" aria-hidden="true">L</div><h2>Staff entrance</h2>
-        <p>Sign in to manage issues, advertisers, and placements.</p>
+    <Rail>
+      <a className="current" href="#staff"><span aria-hidden="true">⌂</span> Staff entrance</a>
+      <button onClick={onTour}><span aria-hidden="true">▤</span> Sample issue</button>
+    </Rail>
+    <main><Title /><div className="section-rule"><h2>Staff entrance</h2></div>
+      <div className="front-grid"><section className="login-panel" id="staff" aria-label="Staff sign-in">
         <form onSubmit={login}><label>Email address<input name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></label>
           <label>Password<span className="password"><input name="password" type={show ? 'text' : 'password'} autoComplete="current-password" required /><button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary enter" disabled={busy}>{busy ? 'Opening the desk…' : 'Enter the desk'} <span aria-hidden="true">→</span></button>
-        </form><button className="tour" onClick={onTour}>Explore a sample issue <span aria-hidden="true">↗</span></button>
-      </section>
-    </main><Footer />
+        </form>
+      </section><Plate /></div>
+    </main>
   </div>;
 }

@@ -3,15 +3,16 @@ import React, { useEffect, useRef, useState } from 'react';
 const assets = process.env.PUBLIC_URL;
 export const castleSource = 'https://commons.wikimedia.org/wiki/File:Harvard_Lampoon_Building_-_IMG_1316.jpg';
 
-export function Masthead({ children }) {
-  return <header className="masthead">
-    <div className="publication"><span className="monogram" aria-hidden="true">L</span><span>The Harvard <i>Lampoon</i></span></div>
-    <div className="mast-actions">{children}</div>
+export function Rail({ children, account }) {
+  return <header className="rail">
+    <div className="rail-brand"><span className="ibis" aria-hidden="true" /><span>Lampoon</span></div>
+    <nav aria-label="Ad Desk navigation">{children}</nav>
+    <div className="rail-end"><a href="https://www.harvardlampoon.com/" target="_blank" rel="noreferrer">The magazine ↗</a>{account}</div>
   </header>;
 }
 
-export function Footer() {
-  return <footer><span>The Harvard Lampoon · Business Office</span><a href="https://www.harvardlampoon.com/" target="_blank" rel="noreferrer">Read the magazine ↗</a></footer>;
+export function Title({ children }) {
+  return <div className="title-row"><h1>The Ad Desk</h1>{children}</div>;
 }
 
 export function Plate() {
