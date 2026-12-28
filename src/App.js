@@ -232,7 +232,7 @@ function App() {
       <footer className="bottom">
         <button className="link" onClick={() => setShowImport(true)}>Update from sheet</button>
         <button className="link" onClick={handleExportCSV}>Export</button>
-        <button className="link" title={user.email} onClick={() => signOut(auth)}>Sign out</button>
+        <button className="link" onClick={() => signOut(auth)}>Sign out</button>
       </footer>
 
       {showAddAd && <AdForm issues={issues} onSave={handleSaveAd} onClose={() => setShowAddAd(false)} />}
