@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
 import { Wordmark } from './Brand';
-import { auth } from './firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-
-// Everyone shares one Firebase account. Its password is checked by Firebase and
-// must never be written in this code, which is public.
-const STAFF_EMAIL = 'staff@lampoon-ads.invalid';
+import { signIn } from './signIn';
 
 function Login() {
   const [password, setPassword] = useState('');
@@ -17,14 +12,7 @@ function Login() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    try {
-      await signInWithEmailAndPassword(auth, STAFF_EMAIL, password);
-    } catch (err) {
-      setError({
-        'auth/network-request-failed': 'You seem to be offline. Check your connection and try again.',
-        'auth/too-many-requests': 'Too many tries. Wait a moment, then try again.',
-      }[err.code] || 'That’s not the password. Try again.');
-    }
+    setError(await signIn(password));
     setLoading(false);
   };
 

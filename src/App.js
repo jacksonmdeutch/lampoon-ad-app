@@ -6,6 +6,7 @@ import AdForm from './AdForm';
 import ImportCSV from './ImportCSV';
 import Login from './Login';
 import Intro, { introSeen } from './Intro';
+import { embedded, useEmbed } from './embed';
 import Dialog from './Dialog';
 import { Crest, Wordmark } from './Brand';
 import { mergeIssues } from './sheetSync';
@@ -34,7 +35,7 @@ const SAVE_FAILED = 'That didn’t save. Check your connection and try again.';
 
 function App() {
   const [view, setView] = useState('issues');
-  const [showIntro, setShowIntro] = useState(() => !introSeen());
+  const [showIntro, setShowIntro] = useState(() => !embedded && !introSeen());
   const [ads, setAds] = useState([]);
   const [issues, setIssues] = useState([]);
   const [printedIssues, setPrintedIssues] = useState([]);
@@ -51,6 +52,8 @@ function App() {
   const [notice, setNotice] = useState(null);
 
   const endIntro = useCallback(() => setShowIntro(false), []);
+
+  useEmbed(authLoading ? 'loading' : user ? 'signed-in' : 'signed-out');
 
   // Ads and issues stay in step with the database while someone is signed in.
   useEffect(() => {
@@ -194,7 +197,7 @@ function App() {
   return (
     <div className="shell">
       <header className="top">
-        <div className="brand"><Crest /><Wordmark /></div>
+        {!embedded && <div className="brand"><Crest /><Wordmark /></div>}
         <nav aria-label="Main">
           <button className="link" aria-current={view === 'issues' ? 'page' : undefined} onClick={() => setView('issues')}>Issues</button>
           <button className="link" aria-current={view === 'advertisers' ? 'page' : undefined} onClick={() => setView('advertisers')}>Advertisers</button>
